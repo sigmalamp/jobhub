@@ -1,0 +1,65 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./data/redis:/data
+    command:
+      [
+        "redis-server",
+        "--port",
+        "0",
+        "--unixsocket",
+        "/data/redis.sock",
+        "--unixsocketperm",
+        "777",
+        "--dir",
+        "/data",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+      ]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-s", "/data/redis.sock", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./data/redis:/data
+    environment:
+      # Unix socket — host TCP to Redis stalls large payloads (~16KB ceiling).
+      REDIS_URL: unix:///data/redis.sock
+      REFRESH_INTERVAL_SECONDS: "86400"
+    command:
+      [
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "5174",
+      ]
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5174/api/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s

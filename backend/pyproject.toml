@@ -1,0 +1,25 @@
+[project]
+name = "jobhub-api"
+version = "0.1.0"
+description = "Job vacancy aggregator (HH, Habr Career, SuperJob, Работа России)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "httpx>=0.28",
+  "redis>=5.2",
+  "pydantic>=2.10",
+  "pydantic-settings>=2.6",
+  "beautifulsoup4>=4.12",
+  "lxml>=5.3",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
