@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import {
+    downloadVacanciesCsv,
     fetchVacancies,
     refreshVacancies,
     type Vacancy,
@@ -19,6 +20,7 @@
   let sourceErrors = $state<Record<string, string>>({})
   let loading = $state(false)
   let refreshing = $state(false)
+  let exporting = $state(false)
   let error = $state<string | null>(null)
   let theme = $state<ThemeMode>('system')
 
@@ -80,6 +82,22 @@
     }
   }
 
+  async function onExportCsv() {
+    exporting = true
+    error = null
+    try {
+      await downloadVacanciesCsv({
+        category,
+        source,
+        q: q.trim() || undefined,
+      })
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e)
+    } finally {
+      exporting = false
+    }
+  }
+
   function goPage(next: number) {
     if (next < 1 || (pages > 0 && next > pages)) return
     page = next
@@ -137,6 +155,9 @@
     <div class="cta">
       <button class="primary" onclick={onRefresh} disabled={refreshing}>
         {refreshing ? 'Собираю…' : 'Обновить'}
+      </button>
+      <button class="ghost" onclick={onExportCsv} disabled={exporting || loading || total === 0}>
+        {exporting ? 'CSV…' : 'CSV'}
       </button>
       <button
         class="ghost theme-btn"

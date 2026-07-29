@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import gzip
+import io
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,7 +14,7 @@ from fastapi.responses import Response
 from starlette.middleware.gzip import GZipMiddleware
 
 from app.aggregator import refresh
-from app.models import RefreshResponse, VacancyListResponse
+from app.models import RefreshResponse, Vacancy, VacancyListResponse
 from app.scheduler import run_daily_refresh
 from app.store import Store, paginate
 
@@ -118,6 +120,66 @@ async def list_vacancies(
         pages=pages,
         cached_at=cached_at,
         sources=errors,
+    )
+
+
+def _vacancies_csv(items: list[Vacancy]) -> bytes:
+    buf = io.StringIO()
+    # UTF-8 BOM so Excel opens Cyrillic correctly.
+    buf.write("\ufeff")
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "id",
+            "source",
+            "category",
+            "title",
+            "company",
+            "city",
+            "work_format",
+            "salary",
+            "experience",
+            "published_at",
+            "query",
+            "url",
+        ]
+    )
+    for v in items:
+        writer.writerow(
+            [
+                v.id,
+                v.source.value,
+                v.category.value,
+                v.title,
+                v.company or "",
+                v.city or "",
+                v.work_format.value,
+                v.salary or "",
+                v.experience or "",
+                v.published_at or "",
+                v.query or "",
+                v.url,
+            ]
+        )
+    return buf.getvalue().encode("utf-8")
+
+
+@app.get("/api/vacancies.csv")
+async def export_vacancies_csv(
+    category: str = Query("all", pattern="^(all|it|other)$"),
+    source: str = Query(
+        "all",
+        pattern="^(all|hh|habr|trudvsem|superjob|geekjob|rabota)$",
+    ),
+    q: str | None = None,
+):
+    store: Store = app.state.store
+    items, _, _ = await store.list(category=category, source=source, q=q)
+    data = _vacancies_csv(items)
+    return Response(
+        content=data,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="jobhub-vacancies.csv"'},
     )
 
 

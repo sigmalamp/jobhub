@@ -35,5 +35,8 @@ docker compose up --build
 ## API
 
 - `GET /api/health`
-- `GET /api/vacancies?category=all|it|other&source=all|hh|habr|trudvsem|superjob|geekjob|rabota&q=&page=1`
+- `GET /api/vacancies?category=all|it|other&source=…&q=&page=1`
+- `GET /api/vacancies.csv?category=…&source=…&q=` — экспорт CSV (те же фильтры)
 - `POST /api/refresh` — ручное обновление
+
+В UI кнопка **CSV** скачивает текущую выборку (с учётом фильтров).
